@@ -1,0 +1,230 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype ortho
+hide empty members
+left to right direction
+package Model {
+  interface Movable {
+    +move(): void
+    +turnLeft(): void
+    +turnRight(): void
+  }
+  enum Direction
+  abstract class Vehicle {
+    +getX(): double
+    +getY(): double
+    +getCurrentSpeed(): double
+    +getDirection(): Direction
+    +setPosition(x: double, y: double): void
+    +gas(amount: double): void
+    +brake(amount: double): void
+    +startEngine(): void
+    +stopEngine(): void
+    +move(): void
+    +turnLeft(): void
+    +turnRight(): void
+  }
+  class Volvo240 {
+    +Volvo240()
+  }
+  class Saab95 {
+    +Saab95()
+    +setTurboOn(): void
+    +setTurboOff(): void
+  }
+  class Bounds <<immutable>> {
+    -minX: double {readOnly}
+    -maxX: double {readOnly}
+    -minY: double {readOnly}
+    -maxY: double {readOnly}
+    +Bounds(minX: double, maxX: double, minY: double, maxY: double)
+    +getMinX(): double
+    +getMaxX(): double
+    +getMinY(): double
+    +getMaxY(): double
+  }
+  interface BoundaryChecker {
+    +isOutOfBounds(x: double, y: double, bounds: Bounds): boolean
+  }
+  class RectangularBoundaryChecker {
+    +isOutOfBounds(x: double, y: double, bounds: Bounds): boolean
+  }
+  interface CarObserver {
+    +onSimulationChanged(vehicles: List<VehicleState>): void
+  }
+  class VehicleState <<record, immutable>> {
+    -id: long {readOnly}
+    -vehicleType: String {readOnly}
+    -x: double {readOnly}
+    -y: double {readOnly}
+    -speed: double {readOnly}
+    -direction: Direction {readOnly}
+    -width: int {readOnly}
+    -height: int {readOnly}
+  }
+  class VehicleFactory <<Simple Factory>> {
+    -VehicleFactory()
+    {static} +createVolvo(): Vehicle
+    {static} +createSaab(): Vehicle
+    {static} +createRandomVehicle(): Vehicle
+  }
+  interface CollisionChecker <<optional Task 8>> {
+    +collides(first: VehicleState, second: VehicleState): boolean
+  }
+  class VehicleCollisionChecker <<optional Task 8>> {
+    +collides(a: VehicleState, b: VehicleState): boolean
+  }
+  class CarSimulator {
+    {static} -MAX_CARS: int = 10
+    -cars: Map<Long, Vehicle>
+    -sizes: Map<String, VehicleSize>
+    -observers: List<CarObserver>
+    -boundaryChecker: BoundaryChecker
+    -collisionChecker: CollisionChecker
+    -nextId: long = 1
+    -bounds: Bounds
+    +CarSimulator(boundaryChecker: BoundaryChecker, bounds: Bounds)
+    +CarSimulator(boundaryChecker: BoundaryChecker, bounds: Bounds, collisionChecker: CollisionChecker)
+    +registerVehicleSize(type: String, width: int, height: int): void
+    +setBounds(bounds: Bounds): void
+    +addVehicle(car: Vehicle): boolean
+    +addRandomVehicle(): boolean
+    +removeVehicle(id: long): boolean
+    +removeLastVehicle(): boolean
+    +getVehicleStates(): List<VehicleState>
+    +addObserver(observer: CarObserver): void
+    +removeObserver(observer: CarObserver): void
+    -notifyObservers(): void
+    +update(): void
+    -updateVehicle(car: Vehicle): void
+    -resolveVehicleCollisions(previous: Map<Long, VehicleState>): void
+    -sizeOf(car: Vehicle): VehicleSize
+    -allowedBounds(car: Vehicle): Bounds
+    -snapshot(id: long, car: Vehicle): VehicleState
+    -findSpawnPosition(car: Vehicle): boolean
+    -canSpawn(car: Vehicle, x: double, y: double, allowed: Bounds): boolean
+    {static} -clamp(value: double, min: double, max: double): double
+    -applyToCars(command: Consumer<Vehicle>): void
+    +gas(amount: double): void
+    +brake(amount: double): void
+    +startAllCars(): void
+    +stopAllCars(): void
+    +turnLeft(): void
+    +turnRight(): void
+    +turboOn(): void
+    +turboOff(): void
+  }
+  note bottom of Vehicle
+    Original Vehicle hierarchy is retained.
+    Only known integration API shown;
+    complete from actual source before submission.
+  end note
+  note bottom of CarSimulator
+    VehicleSize is a private nested record.
+    All GUI calls are made on the EDT.
+  end note
+}
+package View {
+  class ImageManager {
+    -images: Map<String, BufferedImage>
+    +registerImage(type: String, resourcePath: String): void
+    +getImage(type: String): BufferedImage
+    +getWidth(type: String): int
+    +getHeight(type: String): int
+  }
+  class DrawPanel {
+    -imageManager: ImageManager
+    -vehicles: List<VehicleState>
+    -selectedId: Long
+    +DrawPanel(width: int, height: int, imageManager: ImageManager, enableSelection: boolean)
+    +onSimulationChanged(vehicles: List<VehicleState>): void
+    +getSelectedId(): Long
+    -selectAt(x: int, y: int): void
+    #paintComponent(g: Graphics): void
+  }
+  class SpeedView <<optional Task 6>> {
+    -text: JTextArea
+    +SpeedView()
+    +onSimulationChanged(vehicles: List<VehicleState>): void
+  }
+  class CarView {
+    -controller: CarController
+    -drawPanel: DrawPanel
+    -gasSpinner: JSpinner
+    +CarView(title: String, controller: CarController, drawPanel: DrawPanel)
+    -initComponents(): void
+    -gasAmount(): int
+    -button(label: String, command: Runnable): JButton
+  }
+}
+package Controller {
+  class CarController {
+    -simulator: CarSimulator
+    +CarController(simulator: CarSimulator)
+    +gas(amount: int): void
+    +brake(amount: int): void
+    +startAllCars(): void
+    +stopAllCars(): void
+    +turnLeft(): void
+    +turnRight(): void
+    +turboOn(): void
+    +turboOff(): void
+    +addCar(): void
+    +removeCar(selectedId: Long): void
+    +resizeSimulation(width: int, height: int): void
+  }
+}
+package Application {
+  class CarApplication {
+    {static} -WIDTH: int = 800
+    {static} -HEIGHT: int = 560
+    {static} -DELAY: int = 50
+    {static} -ENABLE_SPEED_VIEW: boolean = false
+    {static} -ENABLE_SELECTION: boolean = false
+    {static} -ENABLE_CAR_COLLISIONS: boolean = false
+    {static} +main(args: String[]): void
+    {static} -launch(): void
+  }
+}
+Vehicle ..|> Movable
+Volvo240 --|> Vehicle
+Saab95 --|> Vehicle
+Vehicle --> Direction
+VehicleState --> Direction
+RectangularBoundaryChecker ..|> BoundaryChecker
+BoundaryChecker ..> Bounds
+VehicleCollisionChecker ..|> CollisionChecker
+CollisionChecker ..> VehicleState
+VehicleFactory ..> Volvo240 : creates
+VehicleFactory ..> Saab95 : creates
+CarSimulator --> "0..10" Vehicle : manages
+CarSimulator --> "1" BoundaryChecker : injected
+CarSimulator --> "0..1" CollisionChecker : injected
+CarSimulator --> "1" Bounds
+CarSimulator --> "0..*" CarObserver : notifies
+CarSimulator ..> VehicleFactory : creates via
+CarSimulator ..> VehicleState : publishes
+CarSimulator ..> Saab95 : turbo
+CarObserver ..> VehicleState
+DrawPanel ..|> CarObserver
+SpeedView ..|> CarObserver
+DrawPanel --> "1" ImageManager
+DrawPanel --> "0..10" VehicleState : renders
+SpeedView ..> VehicleState
+CarView --> "1" DrawPanel
+CarView --> "1" CarController
+CarController --> "1" CarSimulator
+CarController ..> Bounds
+CarApplication ..> CarSimulator : creates
+CarApplication ..> CarController : creates
+CarApplication ..> CarView : creates
+CarApplication ..> DrawPanel : creates/registers
+CarApplication ..> ImageManager : configures
+CarApplication ..> SpeedView : optional
+CarApplication ..> VehicleFactory
+CarApplication ..> RectangularBoundaryChecker
+CarApplication ..> VehicleCollisionChecker : optional
+CarApplication ..> Bounds
+note "Swing inheritance: CarView extends JFrame; DrawPanel and SpeedView extend JPanel. External library types omitted for readability." as SwingNote
+@enduml
